@@ -13,7 +13,7 @@ public enum SeventeenTrack {
     public static let maxBatch = 40
     public static let base = URL(string: "https://api.17track.net/track/v2.4/")!
     /// Where an account is made and its key is shown (Settings › Security › Access Key).
-    public static let accountPage = URL(string: "https://api.17track.net/")!
+    public static let accountPage = URL(string: "https://www.17track.net/en/api")!
 
     // MARK: - Requests
 

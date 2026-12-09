@@ -136,7 +136,7 @@ struct DeliveryRow: View {
             switch problem {
             case .needsCarrier: return ("Pick the carrier to follow it", .orange)
             case .needsPostcode: return ("Needs the destination postcode to follow it", .orange)
-            case .rejected: return ("17TRACK can't follow this number", .orange)
+            case .rejected: return ("The tracking service can't follow this number", .orange)
             }
         }
         let note = delivery.notes?.split(whereSeparator: \.isNewline).first.map(String.init)?.trimmedOrNil

@@ -176,6 +176,7 @@ public enum TrackingMerge {
         case .notRegistered:
             // Registered again on the next pass.
             tracking.providerID = nil
+            tracking.reference = nil
             tracking.registeredNumber = nil
         case .quotaExhausted:
             tracking.failureCount += 1
@@ -204,6 +205,7 @@ public enum TrackingMerge {
         // A changed number starts over: the old number's history isn't this parcel's.
         if tracking.registeredNumber != outcome.number { tracking = TrackingRecord() }
         tracking.providerID = providerID
+        tracking.reference = outcome.reference
         tracking.registeredNumber = outcome.number
         tracking.registeredCarrier = outcome.carrier
         tracking.registeredAt = now
@@ -212,5 +214,38 @@ public enum TrackingMerge {
         tracking.problem = nil
         delivery.tracking = tracking
         return delivery
+    }
+}
+
+/// Which service follows which parcel, when there's a key for more than one.
+public enum TrackingRouting {
+    /// The service chosen in Settings first, then the others.
+    public static func order(preferred: TrackingService) -> [TrackingService] {
+        [preferred] + TrackingService.allCases.filter { $0 != preferred }
+    }
+
+    /// The service a new parcel is registered with: the preferred one while it has a key and
+    /// nothing is wrong with its account, the next such one otherwise. With something wrong
+    /// with every account, the first with a key, so there's one to say what's wrong. Nil
+    /// without any key.
+    public static func registrar(preferred: TrackingService, withKey: Set<TrackingService>,
+                                 troubled: Set<TrackingService>) -> TrackingService? {
+        let candidates = order(preferred: preferred).filter(withKey.contains)
+        return candidates.first { !troubled.contains($0) } ?? candidates.first
+    }
+
+    /// The service new parcels go to when `service` can't take them.
+    public static func fallback(for service: TrackingService, preferred: TrackingService,
+                                withKey: Set<TrackingService>, troubled: Set<TrackingService>) -> TrackingService? {
+        order(preferred: preferred).first { $0 != service && withKey.contains($0) && !troubled.contains($0) }
+    }
+
+    /// The service a delivery is registered with, while its key is still here. It stays
+    /// there whatever is chosen in Settings: registering it elsewhere would use up another
+    /// registration for a parcel that's already followed.
+    public static func owner(of delivery: Delivery?, withKey: Set<TrackingService>) -> TrackingService? {
+        guard let service = delivery?.tracking?.providerID.flatMap(TrackingService.init(rawValue:)),
+              withKey.contains(service) else { return nil }
+        return service
     }
 }

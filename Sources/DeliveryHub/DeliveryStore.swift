@@ -143,6 +143,18 @@ final class DeliveryStore: ObservableObject {
         if changed { persist(byUser: true) }
     }
 
+    /// Has the numbers a service refused, or couldn't tell the carrier of, tried again:
+    /// another service may take them.
+    func clearRefusals() {
+        var changed = false
+        for index in library.deliveries.indices {
+            guard let problem = library.deliveries[index].tracking?.problem, problem != .needsPostcode else { continue }
+            library.deliveries[index].tracking?.problem = nil
+            changed = true
+        }
+        if changed { persist(byUser: true) }
+    }
+
     /// Drops parcels delivered longer ago than Settings keeps them.
     func prune() {
         let kept = Retention.prune(library.deliveries, now: Date(), keepDays: settings.keepDays)

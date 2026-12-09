@@ -49,12 +49,16 @@ public struct TrackingQuery: Hashable, Sendable {
     /// Destination postcode and country, for the carriers that only answer with them.
     public var postcode: String?
     public var country: String?
+    /// The service's own id for the registration, when it gave one: asked about by it.
+    public var reference: String?
 
-    public init(number: String, carrier: Int? = nil, postcode: String? = nil, country: String? = nil) {
+    public init(number: String, carrier: Int? = nil, postcode: String? = nil, country: String? = nil,
+                reference: String? = nil) {
         self.number = number
         self.carrier = carrier
         self.postcode = postcode
         self.country = country
+        self.reference = reference
     }
 }
 
@@ -84,11 +88,14 @@ public struct RegistrationOutcome: Equatable, Sendable {
     public let number: String
     /// The carrier the service settled on, which may correct the one asked for.
     public let carrier: Int?
+    /// The service's own id for the registration, when it has one (Ship24's tracker id).
+    public let reference: String?
     public let result: Result
 
-    public init(number: String, carrier: Int?, result: Result) {
+    public init(number: String, carrier: Int?, reference: String? = nil, result: Result) {
         self.number = number
         self.carrier = carrier
+        self.reference = reference
         self.result = result
     }
 }
@@ -142,12 +149,18 @@ public struct TrackingQuota: Equatable, Sendable {
     public let total: Int
     public let used: Int
     public let remaining: Int
+    /// When the allowance starts over, for the services where it does.
+    public let renews: Date?
 
-    public init(total: Int, used: Int, remaining: Int) {
+    public init(total: Int, used: Int, remaining: Int, renews: Date? = nil) {
         self.total = total
         self.used = used
         self.remaining = remaining
+        self.renews = renews
     }
+
+    /// A plan without a limit.
+    public var isUnlimited: Bool { total == .max }
 }
 
 /// The whole request failed, whatever numbers were in it.
@@ -156,6 +169,8 @@ public enum TrackingError: Error, Equatable, Sendable {
     case invalidKey
     /// Too many requests in a row.
     case rateLimited
+    /// The account has no plan that covers following parcels.
+    case noPlan
     case server(status: Int)
     /// A reply that isn't what the service documents.
     case badResponse
@@ -165,6 +180,7 @@ public enum TrackingError: Error, Equatable, Sendable {
         switch self {
         case .invalidKey: "The tracking service didn't accept the key."
         case .rateLimited: "Too many requests to the tracking service. It's tried again later."
+        case .noPlan: "This account has no plan that covers tracking. Choose one in the service's dashboard: the free plan is enough."
         case .server(let status): "The tracking service answered with an error (\(status))."
         case .badResponse: "The tracking service sent a reply that couldn't be read."
         case .service(_, let message): message
@@ -172,8 +188,42 @@ public enum TrackingError: Error, Equatable, Sendable {
     }
 }
 
+/// The tracking services the app can follow parcels with, each through an account of the
+/// user's own. The raw value is kept with every delivery registered through the service.
+public enum TrackingService: String, CaseIterable, Identifiable, Sendable {
+    case seventeenTrack = "17track"
+    case ship24
+
+    public var id: String { rawValue }
+
+    public var name: String {
+        switch self {
+        case .seventeenTrack: SeventeenTrack.name
+        case .ship24: Ship24.name
+        }
+    }
+
+    /// Where an account is made and its key is shown.
+    public var accountPage: URL {
+        switch self {
+        case .seventeenTrack: SeventeenTrack.accountPage
+        case .ship24: Ship24.accountPage
+        }
+    }
+
+    /// The allowance starts over every month (Ship24's plans), or is used up once (17TRACK's).
+    public var renewsMonthly: Bool { self == .ship24 }
+
+    public func provider(key: String, transport: HTTPTransport) -> TrackingProvider {
+        switch self {
+        case .seventeenTrack: SeventeenTrackProvider(key: key, transport: transport)
+        case .ship24: Ship24Provider(key: key, transport: transport)
+        }
+    }
+}
+
 public protocol TrackingProvider: Sendable {
-    /// Kept with each delivery registered through it ("17track").
+    /// Kept with each delivery registered through it ("17track", "ship24").
     var id: String { get }
     /// How many numbers one request may carry.
     var maxBatch: Int { get }
