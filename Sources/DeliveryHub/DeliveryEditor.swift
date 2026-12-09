@@ -223,24 +223,40 @@ struct DeliveryEditor: View {
     @ViewBuilder
     private func trackingChoice(_ current: DeliveryDraft) -> some View {
         if carrier?.linkOnly == true {
-            Text("\(carrier?.name ?? "This carrier") can't be followed by 17TRACK: its page opens from the list instead.")
+            Text("\(carrier?.name ?? "This carrier") can't be followed from here: its page opens from the list instead.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-        } else {
+        } else if let service = service(current) {
             VStack(alignment: .leading, spacing: 2) {
-                Toggle("Follow its status with 17TRACK", isOn: draft.autoTrack)
+                Toggle("Follow its status with \(service.name)", isOn: draft.autoTrack)
                     .toggleStyle(.checkbox)
-                if current.autoTrack, !isRegistered(current), let quota = tracking.quota {
-                    Text(quota.remaining > 0
-                         ? "Uses 1 of the \(quota.remaining) registrations left."
-                         : "No registrations left: it won't be followed.")
+                if current.autoTrack, !isRegistered(current), let quota = tracking.quota(service), !quota.isUnlimited {
+                    Text(cost(quota, at: service))
                         .font(.system(size: 10.5))
                         .foregroundStyle(quota.remaining > 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
                         .padding(.leading, 20)
                 }
             }
         }
+    }
+
+    /// The service that follows the number in the form: the one that already does, or the
+    /// one a new number goes to.
+    private func service(_ current: DeliveryDraft) -> TrackingService? {
+        isRegistered(current) ? tracking.service(for: current.id.flatMap(store.delivery)) : tracking.registrar
+    }
+
+    /// What following one more parcel takes from the account.
+    private func cost(_ quota: TrackingQuota, at service: TrackingService) -> String {
+        if quota.remaining > 0 {
+            return service.renewsMonthly
+                ? "Uses 1 of the \(quota.remaining) left this month."
+                : "Uses 1 of the \(quota.remaining) registrations left."
+        }
+        return service.renewsMonthly
+            ? "None left this month: it's followed when the month starts over."
+            : "No registrations left: it won't be followed."
     }
 
     /// The number in the form is the one the tracking service already follows.

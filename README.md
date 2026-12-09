@@ -8,7 +8,7 @@
 
 A small Mac menu bar app that lists your deliveries by expected day, each tagged with the shop it came from and the carrier that brings it, with the tracking number and the pickup PIN a click away.
 
-[![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-2563EB)](Support/Info.plist)
+[![Version 1.0.1](https://img.shields.io/badge/version-1.0.1-2563EB)](Support/Info.plist)
 [![Build](https://github.com/neteinstein/DeliveryTracking/actions/workflows/build.yml/badge.svg)](https://github.com/neteinstein/DeliveryTracking/actions/workflows/build.yml)
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111?logo=apple&logoColor=white)
 [![License: Sustainable Use 1.0](https://img.shields.io/badge/license-Sustainable%20Use%201.0-8B5CF6)](LICENSE.md)
@@ -28,7 +28,7 @@ A small Mac menu bar app that lists your deliveries by expected day, each tagged
 - **Keeps the codes at hand**: the tracking number and the delivery or pickup PIN. The PIN is shown on the row, for when the courier is at the door; a click copies either.
 - **Knows the carrier from the number**: paste a tracking number, or the tracking link from the shop's email, and the carrier is picked when the number's shape gives it away.
 - **Opens the carrier's page**: one click from any delivery, on the carrier's own site.
-- **Follows the status for you, if you want**: with a 17TRACK key of your own, each delivery shows the carrier's last word, the estimated day, and the carrier that delivers the last mile. Without one, everything else works by hand.
+- **Follows the status for you, if you want**: with a 17TRACK or Ship24 key of your own, each delivery shows the carrier's last word, the estimated day, and the carrier that delivers the last mile. Without one, everything else works by hand.
 - **Reminds you**: the morning a delivery is expected, the morning after if it didn't come, and when a parcel is out for delivery or waiting at a pickup point.
 - **Stays in the menu bar**: a parcel icon with what arrives today, how many are on the way, or the next expected day.
 
@@ -75,11 +75,13 @@ Click a delivery to open it: both codes with copy buttons, the carrier's last ev
 | **Portugal** | CTT, CTT Expresso (also DHL Parcel Portugal), DPD, GLS, Correos Express, MRW, NACEX, InPost, Paack, VASP Expresso | Yes | Yes. GLS and Paack need your postcode |
 | | Ecoscooting | 17TRACK's page | Yes |
 | **Worldwide** | DHL Express, UPS, FedEx, TNT, Amazon Logistics, CTT Express (Spain) | Yes | Yes |
-| | DHL eCommerce | Yes | Yes, carrier detected by 17TRACK |
+| | DHL eCommerce | Yes | Yes, carrier detected by the tracking service |
 | | SEUR | Yes | No, link only |
 | **From China** (Temu, AliExpress, Shein) | Cainiao, YunExpress, 4PX, Yanwen | Yes | Yes |
 | | J&T Express, CNE Express, SF Express | 17TRACK's page | Yes |
-| **Anything else** | A carrier of your own, with or without a tracking link | Yours, or 17TRACK's page | Yes, carrier detected by 17TRACK |
+| **Anything else** | A carrier of your own, with or without a tracking link | Yours, or 17TRACK's page | Yes, carrier detected by the tracking service |
+
+The Live status column is what 17TRACK follows. Ship24 works the carrier out by itself from the number and knows most of these, but Paack wasn't on its list of carriers when this was written.
 
 Parcels from Temu, AliExpress and Shein usually reach Portugal with one carrier and are delivered by another (CTT, Paack, GLS, InPost or Ecoscooting). With live status on, the delivery shows the last-mile carrier once it's known.
 
@@ -87,24 +89,33 @@ Carriers change their sites. If a carrier's page stops opening the right parcel,
 
 ## Live status
 
-Delivery Hub can ask [17TRACK](https://www.17track.net/) where each parcel is. It needs a 17TRACK API key of your own:
+Delivery Hub can ask a tracking service where each parcel is. It works with two, each through an account and an API key of your own, and you choose which in Settings › Live tracking:
 
-1. Create an account at [api.17track.net](https://api.17track.net/) and copy the key from its settings.
-2. Paste it in Settings › Live tracking and click **Save**. The key is checked, then kept in your keychain.
+| | Free allowance | Good to know |
+|---|---|---|
+| [17TRACK](https://www.17track.net/en/api) | Registrations given once and not renewed: 200 when this was written | Knows every carrier in the table above. Signing up for its API is a free-trial form that asks for a few details about a company |
+| [Ship24](https://www.ship24.com/) | 10 parcels a month on its free plan when this was written, starting over every month | Works the carrier out by itself. Fewer of the Portuguese carriers than 17TRACK |
 
-A new 17TRACK account comes with free registrations (200 when this was written, once, not every month). Each parcel followed uses one; checking its status afterwards is free. When they run out, the parcels already followed keep updating and new ones are tracked by hand, unless you add more to your account. Each delivery has its own switch, so you can spend them only on the parcels that matter.
+1. Create an account at the service and copy its API key. Ship24 shows it in its dashboard, under [Integrations › API keys](https://dashboard.ship24.com/integrations/api-keys); if it says the account has no plan yet, choose one there (the free one is enough).
+2. In Settings › Live tracking, choose the service, paste the key and click **Save**. The key is checked, then kept in your keychain. Settings then shows how many parcels the account has left.
+
+Each parcel followed uses one registration; checking its status afterwards is free. When they run out, the parcels already followed keep updating and new ones are tracked by hand until there are more: Ship24's come back with the new month, 17TRACK's when you add some to your account. Each delivery has its own switch, so you can spend them only on the parcels that matter.
+
+You can save a key for both services. New parcels go to the one you chose, and to the other while the chosen one has none left. A parcel stays with the service that already follows it, so none is counted twice.
 
 Statuses are checked every hour for a parcel that's out for delivery or expected today, every three hours in transit, and less often when there's no news.
 
 ## What leaves your Mac
 
-- **Without a 17TRACK key**: nothing, except the daily check for a new version (GitHub).
-- **With one**: the tracking number of each delivery you follow, and the destination postcode for the carriers that need it, go to 17TRACK. Names, shops, PINs and notes never leave your Mac.
+- **Without a tracking key**: nothing, except the daily check for a new version (GitHub).
+- **With one**: the tracking number of each delivery you follow, and the destination postcode for the carriers that need it, go to the tracking service that follows it (17TRACK or Ship24). Names, shops, PINs and notes never leave your Mac.
 - Deliveries are kept in one file, `~/Library/Application Support/org.neteinstein.deliveryhub/deliveries.json`, readable only by your account. PINs are in it as plain text.
 - Opening a carrier's page opens it in your browser, with the tracking number in the link.
 
 <div align="center">
-<img src="docs/screenshots/settings-tracking-light.webp" width="700" alt="Settings, Live tracking: the 17TRACK key, the registrations left and the three switches">
+<img src="docs/screenshots/settings-tracking-light.webp" width="700" alt="Settings, Live tracking: the choice of service, its key, the registrations left and the three switches">
+
+<img src="docs/screenshots/settings-tracking-ship24-light.webp" width="700" alt="Settings, Live tracking with Ship24 chosen: what its free plan allows, and where its key is pasted">
 </div>
 
 ## Updates, feedback and logs

@@ -31,7 +31,7 @@ struct SettingsView: View {
                             .background(pane.color.gradient, in: RoundedRectangle(cornerRadius: 5))
                     }
                     Spacer(minLength: 0)
-                    if pane == .tracking, tracking.problem != nil {
+                    if pane == .tracking, !tracking.problems.isEmpty {
                         Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
                     }
                 }
@@ -136,6 +136,7 @@ private struct GeneralTab: View {
             } footer: {
                 Text("GLS and Paack only show a parcel with the destination postcode. Yours is used for every delivery that doesn't have its own. Everything is kept in one file on this Mac, PINs included.")
                     .font(.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
@@ -166,39 +167,66 @@ private struct TrackingTab: View {
     @State private var message: String?
     @State private var messageIsError = false
 
+    /// The service whose key and allowance are shown: the one new parcels go to.
+    private var service: TrackingService { settings.trackingService }
+
     var body: some View {
         Form {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Delivery Hub can ask 17TRACK where each parcel is, and show its status, the carrier's estimated day and who delivers the last mile.")
-                    Text("It uses a 17TRACK account of your own. A new account comes with free registrations (200 when this was written, once, not every month): each parcel followed uses one, and checking its status afterwards is free. Without a key everything else works: you set the dates and open the carriers' pages yourself.")
+                    Text("Delivery Hub can ask a tracking service where each parcel is, and show its status, the carrier's estimated day and who delivers the last mile.")
+                    Text("It uses an account of your own at 17TRACK or Ship24. Each parcel followed uses one registration of the account's allowance, and checking its status afterwards is free. Without a key everything else works: you set the dates and open the carriers' pages yourself.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
 
-            Section("17TRACK key") {
-                if tracking.hasKey {
+            Section {
+                Picker("Follow new parcels with", selection: $settings.trackingService) {
+                    ForEach(TrackingService.allCases) { Text($0.name).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .disabled(isWorking)
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(allowance)
+                    if let routing { Text(routing) }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Section("\(service.name) key") {
+                if tracking.hasKey(service) {
                     LabeledContent("Key") {
                         HStack {
                             Label("Saved in your keychain", systemImage: "checkmark.seal.fill")
                                 .foregroundStyle(.green)
-                            Button("Test") { run { await tracking.checkKey() } }
+                            Button("Test") {
+                                let service = service
+                                run { await tracking.checkKey(service) }
+                            }
                             Button("Remove", role: .destructive) {
-                                tracking.removeKey()
+                                tracking.removeKey(service)
                                 message = nil
                             }
                         }
                         .disabled(isWorking)
                     }
-                    if let quota = tracking.quota {
-                        LabeledContent("Registrations left", value: "\(quota.remaining) of \(quota.total)")
+                    if let quota = tracking.quota(service) {
+                        LabeledContent(service.renewsMonthly ? "Parcels left this month" : "Registrations left",
+                                       value: quota.isUnlimited ? "No limit" : "\(quota.remaining) of \(quota.total)")
+                        if let renewal = tracking.renewal(service) {
+                            LabeledContent("Starts over", value: renewal)
+                        }
                     }
                 } else {
-                    SecureField("API key", text: $key, prompt: Text("Paste the key from your 17TRACK account"))
+                    SecureField("API key", text: $key, prompt: Text("Paste the key from your \(service.name) account"))
                         .onSubmit(save)
                     HStack {
-                        Button("Get a free 17TRACK key…") { openURL(SeventeenTrack.accountPage) }
+                        Button("Get a \(service.name) key…") { openURL(service.accountPage) }
                         Spacer()
                         if isWorking { ProgressView().controlSize(.small) }
                         Button("Save", action: save)
@@ -223,19 +251,45 @@ private struct TrackingTab: View {
                 Toggle("Mark a parcel as delivered when its carrier says so", isOn: $settings.autoMarkDelivered)
                 Toggle("Use the carrier's estimated day when I haven't set one", isOn: $settings.usesCarrierEstimate)
             } footer: {
-                Text("Only the tracking number is sent to 17TRACK, with the postcode for the carriers that need it. Names, shops, PINs and notes never leave this Mac. Each delivery has its own switch in its form.")
+                Text("Only the tracking number is sent to the tracking service, with the postcode for the carriers that need it. Names, shops, PINs and notes never leave this Mac. Each delivery has its own switch in its form.")
                     .font(.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .disabled(!tracking.hasKey)
+            .disabled(!tracking.hasAnyKey)
         }
         .formStyle(.grouped)
+        .onChange(of: settings.trackingService) {
+            // The other service's key and what was said about it.
+            key = ""
+            message = nil
+        }
+    }
+
+    /// What an account at the chosen service allows.
+    private var allowance: String {
+        switch service {
+        case .seventeenTrack:
+            "A 17TRACK API account starts with free registrations (200 when this was written), given once and not renewed. Signing up asks for a few details about a company."
+        case .ship24:
+            "Ship24's free plan follows 10 parcels a month (when this was written), and starts over every month. The key works once a plan is chosen in its dashboard."
+        }
+    }
+
+    /// Where parcels go when it isn't simply to the chosen service.
+    private var routing: String? {
+        let others = TrackingService.allCases.filter { $0 != service && tracking.hasKey($0) }
+        guard let other = others.first else { return nil }
+        if !tracking.hasKey(service) {
+            return "Until \(service.name) has a key, new parcels go to \(other.name)."
+        }
+        return "Parcels \(other.name) already follows stay with it, so none is counted twice."
     }
 
     private var problemText: String? {
-        switch tracking.problem {
-        case .invalidKey: "17TRACK no longer accepts this key. Remove it and paste it again from your account."
-        case .quotaExhausted: "No registrations left. The parcels already followed still update; new ones aren't followed until you add more to your account."
+        switch tracking.problem(service) {
+        case .invalidKey: "\(service.name) no longer accepts this key. Remove it and paste it again from your account."
+        case .quotaExhausted: tracking.exhaustedText(service).detail
         case .keychain(let text): "The key couldn't be read from your keychain: \(text)"
         case nil: nil
         }
@@ -243,8 +297,9 @@ private struct TrackingTab: View {
 
     private func save() {
         let text = key
+        let service = service
         run {
-            let error = await tracking.setKey(text)
+            let error = await tracking.setKey(text, for: service)
             if error == nil { key = "" }
             return error
         }
@@ -306,6 +361,7 @@ private struct CarriersTab: View {
             } footer: {
                 Text("The link is optional: {code} stands for the tracking number, {postcode} for the destination postcode. Without one, the parcel opens in 17TRACK's own page.")
                     .font(.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
@@ -346,6 +402,7 @@ private struct CarriersTab: View {
             } footer: {
                 Text("Carriers change their sites. When a carrier's page stops opening the right parcel, put its new link here instead of waiting for an update.")
                     .font(.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
@@ -428,18 +485,20 @@ private struct NotificationsTab: View {
             } footer: {
                 Text("At 8:30 on the expected day (the first one of a range), and at 10:00 the day after the last.")
                     .font(.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             Section {
                 Toggle("When a parcel is out for delivery, ready for pickup, delivered or in trouble", isOn: $settings.notifiesStatusChanges)
-                    .disabled(!tracking.hasKey)
+                    .disabled(!tracking.hasAnyKey)
             } header: {
                 Text("From the carrier")
             } footer: {
-                Text(tracking.hasKey
-                     ? "As soon as 17TRACK reports it. A click opens the parcel's tracking page."
+                Text(tracking.hasAnyKey
+                     ? "As soon as the tracking service reports it. A click opens the parcel's tracking page."
                      : "Needs live tracking, set up in its own pane.")
                     .font(.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

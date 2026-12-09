@@ -10,8 +10,7 @@
 # Releasing a version: in the tap's copy, set `url` to the commit (or tag) archive, `version`
 # to match Support/Info.plist, and `sha256` to the output of
 #   curl -L <url> | shasum -a 256
-# This copy has no pin yet: nothing has been released. Until the tap has one, only --HEAD
-# installs work.
+# This copy carries no pin: the tap's copy has it.
 class DeliveryHub < Formula
   desc "Menu bar app that lists your parcels by the day they're expected"
   homepage "https://github.com/neteinstein/DeliveryTracking"
@@ -71,7 +70,7 @@ class DeliveryHub < Formula
         open "#{opt_prefix}/Delivery Hub.app"
 
       The build is ad-hoc signed, so if you use live tracking macOS may ask
-      once more, after an upgrade, to let Delivery Hub read its 17TRACK key
+      once more, after an upgrade, to let Delivery Hub read its tracking key
       from your keychain. Your deliveries and settings are kept.
     EOS
   end

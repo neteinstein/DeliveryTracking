@@ -31,6 +31,8 @@ final class SettingsStore: ObservableObject {
 
     /// Ask the tracking service for statuses, when a key is set.
     @Published var tracksAutomatically: Bool { didSet { defaults.set(tracksAutomatically, forKey: "tracksAutomatically") } }
+    /// The tracking service new parcels are followed with.
+    @Published var trackingService: TrackingService { didSet { defaults.set(trackingService.rawValue, forKey: "trackingService") } }
     @Published var autoMarkDelivered: Bool { didSet { defaults.set(autoMarkDelivered, forKey: "autoMarkDelivered") } }
     @Published var usesCarrierEstimate: Bool { didSet { defaults.set(usesCarrierEstimate, forKey: "usesCarrierEstimate") } }
 
@@ -52,6 +54,7 @@ final class SettingsStore: ObservableObject {
         keepDeliveredDays = defaults.object(forKey: "keepDeliveredDays") as? Int ?? 14
         defaultPostcode = defaults.string(forKey: "defaultPostcode") ?? ""
         tracksAutomatically = bool("tracksAutomatically", true)
+        trackingService = defaults.string(forKey: "trackingService").flatMap(TrackingService.init) ?? .seventeenTrack
         autoMarkDelivered = bool("autoMarkDelivered", true)
         usesCarrierEstimate = bool("usesCarrierEstimate", true)
         notifiesArrivingToday = bool("notifiesArrivingToday", true)

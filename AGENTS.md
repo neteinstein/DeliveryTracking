@@ -9,9 +9,11 @@ A plain Swift package, no Xcode project and no third-party dependencies.
 - `Sources/DeliveryHubCore`: everything that isn't UI, with tests in `Tests/DeliveryHubCoreTests`.
   The delivery model and its file, the sections of the list, the carrier and shop catalogue
   (`BuiltInCarriers.swift`), carrier detection from a tracking number, tracking links, the
-  17TRACK client and its schedule, reminders, and the update, debug-log and donation logic.
+  tracking services' clients (17TRACK and Ship24, in `Tracking/`) and their schedule, reminders,
+  and the update, debug-log and donation logic.
 - `Sources/DeliveryHub`: the SwiftUI menu bar app. `DeliveryStore` owns the deliveries and the
-  form's draft, `TrackingController` talks to 17TRACK, `SettingsStore` holds the preferences.
+  form's draft, `TrackingController` talks to the tracking services, `SettingsStore` holds the
+  preferences.
 - `scripts/build-app.sh` assembles and ad-hoc signs `build/Delivery Hub.app`; `scripts/make-dmg.sh`
   packs it; `scripts/make-icon.swift` redraws `Support/AppIcon.icns`.
 
@@ -19,25 +21,28 @@ Run `swift test` before finishing a change, and `scripts/build-app.sh` when the 
 
 ## Things that must stay true
 
-- The 17TRACK key lives in the keychain and is never logged. PINs are never logged. Tracking
-  numbers are shortened in the log (`DeliveryFormatting.redacted`).
-- Only the tracking number, and the postcode where a carrier needs it, is sent to 17TRACK.
-  Titles, shops, PINs and notes never leave the Mac.
+- The tracking keys (17TRACK's, Ship24's) live in the keychain and are never logged. PINs are
+  never logged. Tracking numbers are shortened in the log (`DeliveryFormatting.redacted`).
+- Only the tracking number, and the postcode where a carrier needs it, is sent to a tracking
+  service. Titles, shops, PINs and notes never leave the Mac.
 - Without a key the app makes no network request except the update check.
 - The form lives inside the menu window, never in a sheet or a popover: the menu window closes
   when another window takes the keyboard. The draft is kept in `DeliveryStore.editor` so it
   survives the menu closing.
 - The clipboard is read only on the user's own click (macOS tells users when an app reads it
   unasked).
-- A delivery removed here is not stopped at 17TRACK: a stopped number can't simply be
-  registered again.
+- A parcel stays with the service it was registered with, whichever is chosen in Settings
+  (`TrackingRouting`): registering it with the other would spend a second registration on it.
+- A delivery removed here is not stopped at the tracking service: a stopped number can't
+  simply be registered again.
 
 ## Carriers
 
 Add or change a carrier in `BuiltInCarriers.swift`: an id that never changes (deliveries are
 saved with it), the brand color, the tracking link with `{code}` (and `{postcode}` where the
-page needs it), and the 17TRACK carrier key. Add its number pattern to `CarrierDetector` only
-if the pattern is distinctive, with one positive and one negative test in `CarrierTests`.
+page needs it), and the 17TRACK carrier key (Ship24 works the carrier out by itself). Add its
+number pattern to `CarrierDetector` only if the pattern is distinctive, with one positive and
+one negative test in `CarrierTests`.
 `CarrierTests` also checks every link template fills in to a valid URL.
 
 ## Every change is a release

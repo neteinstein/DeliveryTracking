@@ -106,24 +106,27 @@ struct MenuView: View {
         }
 
         if settings.tracksAutomatically {
-            switch tracking.problem {
-            case .invalidKey:
-                card("key.slash", .orange, "17TRACK no longer accepts your key",
-                     "Statuses stopped updating. Paste the key again from your 17TRACK account.") {
-                    Button("Open Settings") { AppCommands.showSettings(at: .tracking) }
+            ForEach(tracking.problems, id: \.service) { service, problem in
+                switch problem {
+                case .invalidKey:
+                    card("key.slash", .orange, "\(service.name) no longer accepts your key",
+                         "The parcels it follows stopped updating. Paste the key again from your \(service.name) account.") {
+                        Button("Open Settings") { AppCommands.showSettings(at: .tracking) }
+                    }
+                case .quotaExhausted:
+                    // With another service to take the new ones, nothing needs doing.
+                    if !tracking.hasFallback(for: service) {
+                        let text = tracking.exhaustedText(service)
+                        card("gauge.with.dots.needle.0percent", .orange, text.title, text.detail) {
+                            Button("Open Settings") { AppCommands.showSettings(at: .tracking) }
+                        }
+                    }
+                case .keychain(let message):
+                    card("lock.trianglebadge.exclamationmark", .orange, "The \(service.name) key couldn't be read",
+                         message) {
+                        Button("Try Again") { tracking.refreshSoon(after: 0, force: true) }
+                    }
                 }
-            case .quotaExhausted:
-                card("gauge.with.dots.needle.0percent", .orange, "No 17TRACK registrations left",
-                     "The parcels already followed still update. New ones aren't followed until you add more to your account.") {
-                    Button("Open Settings") { AppCommands.showSettings(at: .tracking) }
-                }
-            case .keychain(let message):
-                card("lock.trianglebadge.exclamationmark", .orange, "The tracking key couldn't be read",
-                     message) {
-                    Button("Try Again") { tracking.refreshSoon(after: 0, force: true) }
-                }
-            case nil:
-                EmptyView()
             }
 
             let needPostcode = tracking.isOn ? store.deliveries.filter {
@@ -223,7 +226,7 @@ struct MenuView: View {
                 .lineLimit(1)
                 .padding(.leading, 4)
             }
-        } else if !tracking.hasKey {
+        } else if !tracking.hasAnyKey {
             Button {
                 AppCommands.showSettings(at: .tracking)
             } label: {
@@ -235,7 +238,7 @@ struct MenuView: View {
             }
             .buttonStyle(.plain)
             .pointingHandCursor()
-            .help("Have Delivery Hub fetch each parcel's status, with a 17TRACK key of your own")
+            .help("Have Delivery Hub fetch each parcel's status, with a 17TRACK or Ship24 key of your own")
         }
     }
 

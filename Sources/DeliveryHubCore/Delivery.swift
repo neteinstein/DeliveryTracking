@@ -73,8 +73,10 @@ public enum TrackingProblem: String, Codable, Sendable {
 
 /// What the tracking service knows about a delivery, and when it was last asked.
 public struct TrackingRecord: Codable, Hashable, Sendable {
-    /// The service the number is registered with ("17track"); nil until it is.
+    /// The service the number is registered with ("17track", "ship24"); nil until it is.
     public var providerID: String?
+    /// The service's own id for the registration, when it has one (Ship24's tracker id).
+    public var reference: String?
     /// The number as registered: a changed number is registered again.
     public var registeredNumber: String?
     /// The service's carrier key used at registration; nil when the service detected it.
@@ -102,13 +104,15 @@ public struct TrackingRecord: Codable, Hashable, Sendable {
 
     public static let maxEvents = 30
 
-    public init(providerID: String? = nil, registeredNumber: String? = nil, registeredCarrier: Int? = nil,
+    public init(providerID: String? = nil, reference: String? = nil, registeredNumber: String? = nil,
+                registeredCarrier: Int? = nil,
                 registeredAt: Date? = nil, status: TrackingStatus = .unknown, detail: String? = nil,
                 location: String? = nil, eventTime: Date? = nil, events: [TrackingEvent] = [],
                 estimatedFrom: DayStamp? = nil, estimatedTo: DayStamp? = nil, lastMileCarrier: String? = nil,
                 lastMileNumber: String? = nil, lastCheckedAt: Date? = nil, failureCount: Int = 0,
                 problem: TrackingProblem? = nil, wantsPostcode: Bool = false) {
         self.providerID = providerID
+        self.reference = reference
         self.registeredNumber = registeredNumber
         self.registeredCarrier = registeredCarrier
         self.registeredAt = registeredAt
@@ -130,6 +134,7 @@ public struct TrackingRecord: Codable, Hashable, Sendable {
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         providerID = try values.decodeIfPresent(String.self, forKey: .providerID)
+        reference = try values.decodeIfPresent(String.self, forKey: .reference)
         registeredNumber = try values.decodeIfPresent(String.self, forKey: .registeredNumber)
         registeredCarrier = try values.decodeIfPresent(Int.self, forKey: .registeredCarrier)
         registeredAt = try values.decodeIfPresent(Date.self, forKey: .registeredAt)

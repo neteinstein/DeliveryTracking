@@ -220,6 +220,13 @@ enum Snapshots {
             await shoot(environment(WindowFrame(title: pane.title) { SettingsView(fixedPane: pane) }),
                         "settings-\(pane.rawValue)-\(suffix)", appearance, to: folder)
         }
+
+        // Live tracking with the other service chosen, which has no key yet.
+        let chosen = context.settings.trackingService
+        context.settings.trackingService = .ship24
+        await shoot(environment(WindowFrame(title: SettingsPane.tracking.title) { SettingsView(fixedPane: .tracking) }),
+                    "settings-tracking-ship24-\(suffix)", appearance, to: folder)
+        context.settings.trackingService = chosen
     }
 
     /// Lays `view` out in a borderless window off screen, waits for its animations, and
